@@ -1,0 +1,29 @@
+{
+  "general": {
+    "pattern": "general",
+    "commonMistakes": [],
+    "bestPractices": [
+      "Feedback: positive"
+    ],
+    "exampleGoodResponses": [
+      "Improved response based on feedback",
+      "Improved response based on feedback"
+    ],
+    "confidenceLevel": 0.8
+  },
+  "explanation": {
+    "pattern": "explanation",
+    "commonMistakes": [],
+    "bestPractices": [
+      "Feedback: positive",
+      "Предоставить подробное объяснение концепции useState с примерами кода",
+      "Сослаться на официальную документацию React для получения самой актуальной информации",
+      "Объяснить, как useState сравнивается с классовыми компонентами"
+    ],
+    "exampleGoodResponses": [
+      "Improved response based on feedback",
+      "Хороший ответ от Славика. Он объяснил основные концепции useState, включая синтаксис, возвращаемые значения и пример использования. Также он порекомендовал обращаться к официальной документации React для получения самой актуальной информации. Можно было бы дополнительно сравнить useState с классовыми компонентами, чтобы дать более полное представление о том, как управлять состоянием в React."
+    ],
+    "confidenceLevel": 0.4
+  }
+}

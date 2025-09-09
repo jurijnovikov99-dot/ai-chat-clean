@@ -1,0 +1,172 @@
+{
+  "main": {
+    "id": "14965a62e0a6ae06",
+    "type": "split",
+    "children": [
+      {
+        "id": "52ae462600308ff1",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "56fabff16ad6bdc8",
+            "type": "leaf",
+            "state": {
+              "type": "bases",
+              "state": {
+                "file": "Без названия.base",
+                "viewName": "Таблица"
+              },
+              "icon": "lucide-table",
+              "title": "Без названия"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "f3327b4c107a378e",
+    "type": "split",
+    "children": [
+      {
+        "id": "7aba9409679d9478",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "4f1a781e58803c06",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Поиск"
+            }
+          },
+          {
+            "id": "27dc42ce1dbc99c0",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {},
+              "icon": "lucide-bookmark",
+              "title": "Закладки"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "cf494a601aeb1947",
+    "type": "split",
+    "children": [
+      {
+        "id": "ecae3b8d803166ff",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "1a8dad16ce20dbae",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Обратные ссылки"
+            }
+          },
+          {
+            "id": "8f77434f2b462eee",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Исходящие ссылки"
+            }
+          },
+          {
+            "id": "c2258b44315838f0",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Теги"
+            }
+          },
+          {
+            "id": "18ec6f1b9524eccc",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Структура"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300,
+    "collapsed": true
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Меню быстрого перехода": false,
+      "graph:Граф": false,
+      "canvas:Создать новый холст": false,
+      "daily-notes:Сегодняшняя заметка": false,
+      "templates:Вставить шаблон": false,
+      "command-palette:Открыть палитру команд": false,
+      "bases:Создать новую базу": false
+    }
+  },
+  "active": "4f1a781e58803c06",
+  "lastOpenFiles": [
+    "2025-08-25.md",
+    "Без названия.base",
+    "PROJECT_MAP.md",
+    "project_dump.txt",
+    "collect-project.js",
+    "frontend/project_dump.txt",
+    "backend/project_dump.txt",
+    "project_dump(back).txt",
+    "frontend/project_dump(front).txt",
+    "frontend/collect-project.js",
+    "backend/src/services/index.ts",
+    "backend/collect-project.js",
+    "frontend/node_modules/@typescript-eslint/typescript-estree/node_modules/minimatch/README.md",
+    "backend/node_modules/ms/license.md"
+  ]
+}
