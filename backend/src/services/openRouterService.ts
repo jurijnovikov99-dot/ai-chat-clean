@@ -14,10 +14,15 @@ export interface ChatCompletionParams {
   model: string;
   messages: Array<{
     role: 'system' | 'user' | 'assistant';
-    content: string;
+    content: string | Array<Record<string, any>>; // Допускаем сложный контент для vision
   }>;
   max_tokens?: number;
   temperature?: number;
+}
+
+export interface EmbeddingParams {
+  model: string;
+  input: string;
 }
 
 export class OpenRouterService {
@@ -81,6 +86,69 @@ export class OpenRouterService {
     }
   }
 
+  async createVisionCompletion(imageUrl: string, prompt: string, model: string): Promise<OpenRouterResponse> {
+    const params: ChatCompletionParams = {
+      model: model || 'anthropic/claude-3-haiku-20240307', // Claude 3 Haiku поддерживает vision
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image_url',
+              image_url: {
+                url: imageUrl,
+              },
+            },
+            {
+              type: 'text',
+              text: prompt,
+            },
+          ],
+        },
+      ],
+      max_tokens: 1024,
+    };
+    return this.createChatCompletion(params);
+  }
+
+  async createEmbedding(input: string, model: string): Promise<number[]> {
+    try {
+      console.log(`[OpenRouterService] Creating embedding with model: ${model}`);
+
+      if (!this.apiKey) {
+        console.log('[OpenRouterService] Using mock embedding');
+        return Array.from({ length: 1536 }, () => Math.random());
+      }
+
+      const response = await axios.post(
+        `${this.baseURL}/embeddings`,
+        {
+          model: model,
+          input: input,
+        },
+        {
+          headers: {
+            'Authorization': `Bearer ${this.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          timeout: 15000 // 15 секунд
+        }
+      );
+
+      const embedding = response.data.data?.[0]?.embedding;
+      if (!embedding) {
+        throw new Error('Invalid embedding response format from OpenRouter');
+      }
+
+      return embedding;
+
+    } catch (error) {
+      console.error('[OpenRouterService] Error creating embedding:', error);
+      // Возвращаем mock embedding при ошибке
+      return Array.from({ length: 1536 }, () => Math.random());
+    }
+  }
+
   async getAvailableModels(): Promise<string[]> {
     try {
       if (!this.apiKey) {
@@ -101,7 +169,8 @@ export class OpenRouterService {
   }
 
   private getMockResponse(params: ChatCompletionParams): OpenRouterResponse {
-    const userMessage = params.messages.find(m => m.role === 'user')?.content || '';
+    const userMessageContent = params.messages.find(m => m.role === 'user')?.content;
+    const userMessage = typeof userMessageContent === 'string' ? userMessageContent : '';
     
     // Простые mock ответы в зависимости от содержания
     let mockContent: string;
@@ -150,11 +219,90 @@ function example() {
 
   private getMockModels(): string[] {
     return [
-      'deepseek/deepseek-chat',
+      // OpenAI
+      'openai/gpt-4o',
+      'openai/gpt-4o-mini',
+      'openai/gpt-4-turbo',
+      'openai/gpt-4',
       'openai/gpt-3.5-turbo',
+      'openai/o1-preview',
+      'openai/o1-mini',
+      
+      // Anthropic
+      'anthropic/claude-3.5-sonnet',
+      'anthropic/claude-3-opus',
+      'anthropic/claude-3-sonnet',
       'anthropic/claude-3-haiku',
+      'anthropic/claude-3-haiku-20240307',
+      'anthropic/claude-2.1',
+      'anthropic/claude-2',
+      'anthropic/claude-instant-1.2',
+      
+      // Google
+      'google/gemini-pro-1.5',
       'google/gemini-pro',
-      'meta-llama/llama-2-70b-chat'
+      'google/gemini-pro-vision',
+      'google/gemma-2-9b-it',
+      'google/gemma-7b-it',
+      
+      // Meta Llama
+      'meta-llama/llama-3.1-405b-instruct',
+      'meta-llama/llama-3.1-70b-instruct',
+      'meta-llama/llama-3.1-8b-instruct',
+      'meta-llama/llama-3-70b-instruct',
+      'meta-llama/llama-3-8b-instruct',
+      'meta-llama/llama-2-70b-chat',
+      'meta-llama/llama-2-13b-chat',
+      'meta-llama/llama-2-7b-chat',
+      
+      // Mistral
+      'mistralai/mistral-large',
+      'mistralai/mistral-medium',
+      'mistralai/mistral-small',
+      'mistralai/mistral-7b-instruct',
+      'mistralai/mixtral-8x7b-instruct',
+      'mistralai/mixtral-8x22b-instruct',
+      
+      // DeepSeek
+      'deepseek/deepseek-chat',
+      'deepseek/deepseek-coder',
+      
+      // Cohere
+      'cohere/command-r-plus',
+      'cohere/command-r',
+      'cohere/command',
+      'cohere/command-light',
+      
+      // Perplexity
+      'perplexity/llama-3.1-sonar-large-128k-online',
+      'perplexity/llama-3.1-sonar-small-128k-online',
+      'perplexity/llama-3.1-sonar-large-128k-chat',
+      'perplexity/llama-3.1-sonar-small-128k-chat',
+      
+      // Qwen
+      'qwen/qwen-2-72b-instruct',
+      'qwen/qwen-2-7b-instruct',
+      'qwen/qwen-1.5-72b-chat',
+      'qwen/qwen-1.5-32b-chat',
+      'qwen/qwen-1.5-14b-chat',
+      'qwen/qwen-1.5-7b-chat',
+      
+      // Other popular models
+      'microsoft/wizardlm-2-8x22b',
+      'microsoft/wizardlm-2-7b',
+      'databricks/dbrx-instruct',
+      'nvidia/nemotron-4-340b-instruct',
+      'nousresearch/nous-hermes-2-mixtral-8x7b-dpo',
+      'nousresearch/nous-hermes-llama2-13b',
+      'openchat/openchat-7b',
+      'phind/phind-codellama-34b',
+      'teknium/openhermes-2.5-mistral-7b',
+      'togethercomputer/redpajama-incite-7b-chat',
+      'huggingfaceh4/zephyr-7b-beta',
+      'jondurbin/airoboros-l2-70b',
+      'gryphe/mythomist-7b',
+      'undi95/toppy-m-7b',
+      'openrouter/auto'
     ];
   }
 }

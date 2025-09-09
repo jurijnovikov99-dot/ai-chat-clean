@@ -9,50 +9,52 @@ dotenv.config();
 // Import routes
 import chatRoutes from './routes/chat';
 import workspaceRoutes from './routes/workspace';
-import memoryRoutes from './routes/memory';
 import ttsRoutes from './routes/tts';
-
-// Import middleware
-import { errorHandler } from './middleware/errorHandler';
-import { corsMiddleware } from './middleware/cors';
+import memoryRoutes from './routes/memory';
+import { unifiedMemorySystem } from './services/UnifiedMemorySystem';
 
 const app = express();
-const server = createServer(app);
 const PORT = process.env.PORT || 3000;
 
-// CORS configuration
-app.use(corsMiddleware);
+const API_BASE = '/api/v1';
 
-// Body parsing middleware
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+const routesConfig = [
+  { path: `${API_BASE}/tts`, router: ttsRoutes },
+  { path: `${API_BASE}/memory`, router: memoryRoutes },
+];
 
-// Routes
-app.use('/api/chat', chatRoutes);
-app.use('/api/workspace', workspaceRoutes);
-app.use('/api/memory', memoryRoutes);
-app.use('/api/tts', ttsRoutes);
-
-// Health check
-app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'healthy', 
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime()
+routesConfig.forEach(({ path, router }) => {
+  app.use(path, router);
+  // Обработка 404 для этого префикса
+  app.use(`${path}/*`, (req, res) => {
+    res.status(404).json({ error: 'Endpoint not found' });
   });
 });
 
-// Error handling
-app.use(errorHandler);
+app.use(cors());
+app.use(express.json());
 
-// 404 handler
-app.use('*', (req, res) => {
-  res.status(404).json({ error: 'Endpoint not found' });
+app.use('/api/chat', chatRoutes);
+app.use('/api/workspace', workspaceRoutes);
+
+app.get('/health', (req, res) => {
+  res.status(200).send('OK');
 });
 
-server.listen(PORT, () => {
-  console.log(`🚀 Backend server running on port ${PORT}`);
-  console.log(`📡 Health check: http://localhost:${PORT}/health`);
-});
+const startServer = async () => {
+  try {
+    await unifiedMemorySystem.initialize();
+    console.log('Unified Memory System initialized.');
+    
+    app.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  }
+};
+
+startServer();
 
 export default app;

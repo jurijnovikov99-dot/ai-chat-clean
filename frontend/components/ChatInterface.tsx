@@ -2,9 +2,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Send, Bot, User, Settings, Mic, MicOff, Volume2, Square, Sparkles } from 'lucide-react';
 import {
   Dialog,
@@ -12,15 +9,16 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+} from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { MarkdownRenderer } from './ui/markdown-renderer';
+import { Toolbar } from './Toolbar';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import ToolsPanel from './ToolsPanel';
 
 interface Message {
   id: string;
@@ -36,6 +34,12 @@ interface Voice {
   accent?: string;
 }
 
+interface Tool {
+  id: string;
+  name: string;
+  description: string;
+}
+
 interface ChatInterfaceProps {
   className?: string;
 }
@@ -45,21 +49,61 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
-  const [voices, setVoices] = useState<Voice[]>([]);
-  const [selectedVoice, setSelectedVoice] = useState<string>('');
-  const [selectedModel, setSelectedModel] = useState<string>('eleven_multilingual_v2');
-  const [systemPrompt, setSystemPrompt] = useState<string>('');
+  const [planModel, setPlanModel] = useState<string>('claude-3-haiku-20240307');
+  const [actModel, setActModel] = useState<string>('claude-3-opus-20240229');
+  const [models, setModels] = useState<{ id: string; name: string }[]>([]);
+  const [voices, setVoices] = useState<{ id: string; name: string }[]>([]);
+  const [selectedVoice, setSelectedVoice] = useState<string>('Rachel');
   const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [systemPrompt, setSystemPrompt] = useState('');
+  const [currentMode, setCurrentMode] = useState<'plan' | 'act'>('act');
+  const [selectedModel, setSelectedModel] = useState<string>(''); // Добавлено для исправления ошибки
   const [isPlaying, setIsPlaying] = useState<string | null>(null);
-  const [currentAudio, setCurrentAudio] = useState<HTMLAudioElement | null>(null);
-  
+
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+  
+  const handleSelectTool = async (toolId: string) => {
+    console.log('Selected tool:', toolId);
+    
+    try {
+      const response = await fetch('/api/tools/execute', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          toolId,
+          parameters: {} // Можно добавить параметры по необходимости
+        })
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        // Добавить результат в чат
+        const resultMessage: Message = {
+          id: Date.now().toString(),
+          role: 'assistant',
+          content: `Tool executed successfully: ${JSON.stringify(data.result, null, 2)}`,
+          timestamp: new Date()
+        };
+        
+        setMessages(prev => [...prev, resultMessage]);
+      } else {
+        console.error('Tool execution failed:', data.error);
+      }
+    } catch (error) {
+      console.error('Error executing tool:', error);
+    }
+  };
 
   // Загрузка голосов и настроек
   useEffect(() => {
     loadVoices();
     loadSettings();
+    loadModels();
     initializeSpeechRecognition();
   }, []);
 
@@ -69,6 +113,28 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
       scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
     }
   }, [messages]);
+
+  // Загрузка моделей с OpenRouter
+  const loadModels = async () => {
+    try {
+      const response = await fetch('/api/models');
+      const data = await response.json();
+      if (data.success && Array.isArray(data.models)) {
+        setModels(data.models);
+        // Устанавливаем модели по умолчанию, если они есть в списке
+        if (!planModel && data.models.some((m: any) => m.id === 'claude-3-haiku-20240307')) {
+          setPlanModel('claude-3-haiku-20240307');
+        }
+        if (!actModel && data.models.some((m: any) => m.id === 'claude-3-opus-20240229')) {
+          setActModel('claude-3-opus-20240229');
+        }
+      } else {
+        console.error('Failed to load models:', data.error);
+      }
+    } catch (error) {
+      console.error('Error loading models:', error);
+    }
+  };
 
   // Загрузка голосов
   const loadVoices = async () => {
@@ -109,6 +175,7 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
       systemPrompt
     };
     localStorage.setItem('chat-settings', JSON.stringify(settings));
+    setShowSettings(false);
   };
 
   // Инициализация распознавания речи
@@ -118,7 +185,7 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
       recognitionRef.current = new SpeechRecognition();
       recognitionRef.current.continuous = false;
       recognitionRef.current.interimResults = true;
-      recognitionRef.current.lang = 'ru-RU';
+      recognitionRef.current.lang = 'ru-RU'; // Only Russian
 
       recognitionRef.current.onresult = (event: any) => {
         let finalTranscript = '';
@@ -141,12 +208,73 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
       recognitionRef.current.onend = () => {
         setIsListening(false);
       };
+    } else {
+      console.error('Web Speech API not supported');
     }
   };
 
-  // Отправка сообщения
-  const sendMessage = async () => {
-    if (!input.trim() || isLoading) return;
+  // Голосовой ввод (STT)
+  const handleMic = () => {
+    if (!recognitionRef.current) {
+      console.error('Speech recognition not initialized.');
+      return;
+    }
+    if (isListening) {
+      recognitionRef.current.stop();
+    } else {
+      recognitionRef.current.start();
+      setIsListening(true);
+    }
+  };
+
+  // Прослушивание ответа (TTS)
+  const playAudio = async (text: string, messageId: string) => {
+    if (isSpeaking) return;
+    setIsSpeaking(true);
+    setIsPlaying(messageId);
+    try {
+      const apiKey = localStorage.getItem('elevenlabs_key') || process.env.ELEVENLABS_API_KEY;
+      if (!apiKey) {
+        throw new Error('API key for ElevenLabs not found');
+      }
+      const response = await fetch('/api/tts/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, voiceId: selectedVoice }),
+      });
+      if (!response.ok) throw new Error('Failed to generate audio');
+      const audioBlob = await response.blob();
+      const audioUrl = URL.createObjectURL(audioBlob);
+      const audio = new Audio(audioUrl);
+      audio.lang = 'ru-RU'; // For Russian pronunciation
+      audio.play();
+      audio.onended = () => {
+        setIsSpeaking(false);
+        setIsPlaying(null);
+        URL.revokeObjectURL(audioUrl);
+      };
+    } catch (error) {
+      console.error('TTS error:', error);
+      setIsSpeaking(false);
+      setIsPlaying(null);
+    }
+  };
+
+  const stopAudio = () => {
+    // Логика остановки аудио (пока не реализована)
+    setIsSpeaking(false);
+    setIsPlaying(null);
+  };
+
+  const handleListen = async () => {
+    const lastAssistantMessage = messages.slice().reverse().find(m => m.role === 'assistant');
+    if (lastAssistantMessage) {
+      playAudio(lastAssistantMessage.content, lastAssistantMessage.id);
+    }
+  };
+
+  const handleSendMessage = async () => {
+    if (!input.trim()) return;
 
     const userMessage: Message = {
       id: Date.now().toString(),
@@ -167,7 +295,13 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
         },
         body: JSON.stringify({
           message: userMessage.content,
-          context: { systemPrompt }
+          model: selectedModel, // Используем выбранную модель
+          context: { 
+            systemPrompt,
+            mode: currentMode,
+            planModel,
+            actModel
+          }
         })
       });
 
@@ -202,84 +336,10 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
     }
   };
 
-  // Озвучивание текста
-  const playAudio = async (text: string, messageId: string) => {
-    try {
-      if (currentAudio) {
-        currentAudio.pause();
-        currentAudio.currentTime = 0;
-      }
-
-      setIsPlaying(messageId);
-
-      const response = await fetch('/api/tts/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          text,
-          voiceId: selectedVoice,
-          modelId: selectedModel
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to generate audio');
-      }
-
-      const data = await response.json();
-      
-      const audio = new Audio(data.audioUrl);
-      setCurrentAudio(audio);
-
-      audio.onended = () => {
-        setIsPlaying(null);
-        setCurrentAudio(null);
-      };
-
-      audio.onerror = () => {
-        setIsPlaying(null);
-        setCurrentAudio(null);
-      };
-
-      await audio.play();
-    } catch (error) {
-      console.error('Error playing audio:', error);
-      setIsPlaying(null);
-    }
-  };
-
-  // Остановка воспроизведения
-  const stopAudio = () => {
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio.currentTime = 0;
-      setCurrentAudio(null);
-      setIsPlaying(null);
-    }
-  };
-
-  // Переключение распознавания речи
-  const toggleSpeechRecognition = () => {
-    if (!recognitionRef.current) {
-      alert('Распознавание речи не поддерживается в вашем браузере');
-      return;
-    }
-
-    if (isListening) {
-      recognitionRef.current.stop();
-      setIsListening(false);
-    } else {
-      recognitionRef.current.start();
-      setIsListening(true);
-    }
-  };
-
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      sendMessage();
+      handleSendMessage();
     }
   };
 
@@ -295,15 +355,18 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
             </div>
             <div>
               <h1 className="text-xl font-bold text-white">AI Chat</h1>
-              <p className="text-xs text-gray-400">Простой и чистый интерфейс</p>
+              <p className="text-xs text-gray-400">Простой и честный интерфейс</p>
             </div>
           </div>
-          <button
-            onClick={() => setShowSettings(true)}
-            className="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg border border-gray-600 transition-colors"
-          >
-            <Settings className="w-4 h-4 text-gray-300" />
-          </button>
+          <div className="flex items-center gap-2">
+            <ToolsPanel onSelectTool={handleSelectTool} />
+            <button
+              onClick={() => setShowSettings(true)}
+              className="p-2 bg-gray-800 hover:bg-gray-700 rounded-lg border border-gray-600 transition-colors"
+            >
+              <Settings className="w-4 h-4 text-gray-300" />
+            </button>
+          </div>
         </div>
 
         {/* Область сообщений */}
@@ -392,44 +455,88 @@ export default function ChatInterface({ className }: ChatInterfaceProps) {
 
         {/* Поле ввода */}
         <div className="p-4 bg-gray-900 border-t border-gray-700">
-          <div className="flex gap-3 max-w-4xl mx-auto">
-            <button
-              onClick={toggleSpeechRecognition}
-              className={`p-3 rounded-lg border transition-colors ${
-                isListening 
-                  ? 'bg-red-600 border-red-500 text-white' 
-                  : 'bg-gray-800 border-gray-700 text-gray-300 hover:bg-gray-700'
-              }`}
-            >
-              {isListening ? (
-                <MicOff className="w-4 h-4" />
-              ) : (
-                <Mic className="w-4 h-4" />
-              )}
-            </button>
-            
-            <div className="flex-1">
-              <Input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyPress={handleKeyPress}
-                placeholder="Введите сообщение..."
-                className="w-full p-3 bg-gray-800 border-gray-700 rounded-lg text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                disabled={isLoading}
+          <div className="max-w-4xl mx-auto">
+            {/* Панель выбора режима и моделей */}
+            <div className="grid grid-cols-3 gap-4 mb-3">
+              <div className="col-span-1">
+                <Label className="text-xs text-gray-400">Режим</Label>
+                <RadioGroup
+                  defaultValue="act"
+                  value={currentMode}
+                  onValueChange={(value: string) => setCurrentMode(value as 'plan' | 'act')}
+                  className="flex items-center mt-2"
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="plan" id="plan" />
+                    <Label htmlFor="plan">План</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="act" id="act" />
+                    <Label htmlFor="act">Действие</Label>
+                  </div>
+                </RadioGroup>
+              </div>
+              <div className="col-span-1">
+                <Label htmlFor="plan-model" className="text-xs text-gray-400">Модель Планировщика</Label>
+                <Select value={planModel} onValueChange={setPlanModel}>
+                  <SelectTrigger id="plan-model" className="mt-1 bg-gray-800 border-gray-700 text-white rounded-lg">
+                    <SelectValue placeholder="Выберите модель" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-gray-800 border-gray-700 rounded-lg">
+                    {models.map((model) => (
+                      <SelectItem key={model.id} value={model.id} className="text-white hover:bg-gray-700">
+                        {model.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="col-span-1">
+                <Label htmlFor="act-model" className="text-xs text-gray-400">Модель Исполнителя</Label>
+                <Select value={actModel || ''} onValueChange={setActModel}>
+                  <SelectTrigger id="act-model" className="mt-1 bg-gray-800 border-gray-700 text-white rounded-lg">
+                    <SelectValue placeholder="Выберите модель" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-gray-800 border-gray-700 rounded-lg">
+                    {models.map((model) => (
+                      <SelectItem key={model.id} value={model.id} className="text-white hover:bg-gray-700">
+                        {model.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <div className="flex-1 relative">
+                <Textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Введите ваш запрос..."
+                  className="w-full p-4 pr-20 rounded-lg bg-chat-surface border border-chat-border focus:ring-brand-blue"
+                  rows={1}
+                />
+                <Button 
+                  onClick={handleSendMessage}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 bg-brand-blue hover:bg-brand-blue-hover"
+                  size="sm"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </div>
+              <Toolbar 
+                onListen={handleListen}
+                onMic={handleMic}
+                isListening={isListening}
+                isSpeaking={isSpeaking}
               />
             </div>
-            
-            <button
-              onClick={sendMessage}
-              disabled={!input.trim() || isLoading}
-              className="p-3 bg-blue-600 hover:bg-blue-700 rounded-lg text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              <Send className="w-4 h-4" />
-            </button>
+            <p className="text-center text-xs text-gray-500 mt-3">
+              {isListening ? 'Говорите...' : 'Enter для отправки'}
+            </p>
           </div>
-          <p className="text-center text-xs text-gray-500 mt-3">
-            {isListening ? 'Говорите...' : 'Enter для отправки'}
-          </p>
         </div>
       </div>
 

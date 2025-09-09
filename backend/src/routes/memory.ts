@@ -1,16 +1,16 @@
 import { Router } from 'express';
-import { memoryService } from '../services/memoryService';
+import { unifiedMemorySystem } from '../services/UnifiedMemorySystem';
 
 const router = Router();
 
-// Получить память пользователя
+// Получить историю пользователя
 router.get('/user/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
     const { limit = 50 } = req.query;
     
-    const memories = await memoryService.instance.getMemories(userId, Number(limit));
-    
+    const memories = await unifiedMemorySystem.getHistory(userId, Number(limit));
+
     res.json({
       success: true,
       memories,
@@ -25,31 +25,28 @@ router.get('/user/:userId', async (req, res) => {
   }
 });
 
-// Добавить в память
+// Добавить запись в память
 router.post('/add', async (req, res) => {
   try {
-    const { userId, content, response, model, tags } = req.body;
+    const { userId, user_query, actual_solution, ...otherFields } = req.body;
     
-    if (!userId || !content) {
-      return res.status(400).json({ error: 'User ID and content are required' });
+    if (!userId || !user_query) {
+      return res.status(400).json({ error: 'userId and user_query are required' });
     }
 
-    const memoryEntry = {
-      id: Date.now().toString(),
-      userId,
-      content,
-      response,
-      timestamp: new Date(),
-      model,
-      tags: tags || []
+    const entry = {
+      user_id: userId,
+      user_query,
+      actual_solution,
+      success: true, // По умолчанию
+      ...otherFields
     };
 
-    await memoryService.instance.addMemory(memoryEntry);
+    await unifiedMemorySystem.save(entry);
     
     res.json({
       success: true,
-      message: 'Memory added successfully',
-      memoryId: memoryEntry.id
+      message: 'Memory added successfully'
     });
   } catch (error) {
     console.error('Add memory error:', error);
@@ -66,15 +63,15 @@ router.post('/search', async (req, res) => {
     const { query, userId, limit = 5 } = req.body;
     
     if (!query || !userId) {
-      return res.status(400).json({ error: 'Query and user ID are required' });
+      return res.status(400).json({ error: 'Query and userId are required' });
     }
 
-    const results = await memoryService.instance.searchSimilarMessages(query, userId, Number(limit));
+    const results = await unifiedMemorySystem.search(userId, query, Number(limit));
     
     res.json({
       success: true,
-      results,
-      count: results.length
+      results: results.relevantMemories,
+      count: results.relevantMemories.length
     });
   } catch (error) {
     console.error('Search memory error:', error);
