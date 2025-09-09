@@ -17,13 +17,13 @@ export class MemoryService {
       console.log(`[MemoryService] Adding memory for user: ${entry.userId}`);
       
       const { error } = await supabase
-        .from('memories')
+        .from('memory_entries')
         .insert({
           id: entry.id,
           user_id: entry.userId,
           content: entry.content,
           response: entry.response,
-          timestamp: entry.timestamp,
+          timestamp: entry.timestamp.getTime(), // Supabase использует BigInt для timestamp
           model: entry.model,
           tags: entry.tags || []
         });
@@ -45,7 +45,7 @@ export class MemoryService {
       console.log(`[MemoryService] Getting memories for user: ${userId}, limit: ${limit}`);
       
       const { data, error } = await supabase
-        .from('memories')
+        .from('memory_entries')
         .select('*')
         .eq('user_id', userId)
         .order('timestamp', { ascending: false })
@@ -59,10 +59,10 @@ export class MemoryService {
       return (data || []).map(item => ({
         id: item.id,
         userId: item.user_id,
-        content: item.content,
-        response: item.response,
+        content: item.user_query || item.content, // Используем user_query из новой схемы
+        response: item.actual_solution || item.response, // Используем actual_solution из новой схемы
         timestamp: new Date(item.timestamp),
-        model: item.model,
+        model: item.models_used?.[0] || item.model, // Используем models_used из новой схемы
         tags: item.tags || []
       }));
     } catch (error) {
@@ -77,10 +77,10 @@ export class MemoryService {
       
       // Простой поиск по содержимому (без эмбеддингов для начала)
       const { data, error } = await supabase
-        .from('memories')
+        .from('memory_entries')
         .select('*')
         .eq('user_id', userId)
-        .or(`content.ilike.%${query}%,response.ilike.%${query}%`)
+        .or(`user_query.ilike.%${query}%,actual_solution.ilike.%${query}%`)
         .order('timestamp', { ascending: false })
         .limit(limit);
 
@@ -92,10 +92,10 @@ export class MemoryService {
       return (data || []).map(item => ({
         id: item.id,
         userId: item.user_id,
-        content: item.content,
-        response: item.response,
+        content: item.user_query,
+        response: item.actual_solution,
         timestamp: new Date(item.timestamp),
-        model: item.model,
+        model: item.models_used?.[0],
         tags: item.tags || []
       }));
     } catch (error) {

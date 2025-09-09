@@ -1,5 +1,6 @@
 import { openRouterService } from './openRouterService';
 import { memoryService } from './memoryService';
+import { smartMemoryService } from './smartMemoryService';
 import { intentAnalysisSystem } from './intentAnalysisSystem';
 import { paradoxHandler } from './paradox_handling_system';
 
@@ -36,12 +37,12 @@ export class ChatService {
         return paradoxResponse;
       }
 
-      // Поиск в памяти
-      const memoryContext = await memoryService.instance.searchSimilarMessages(message, 'user', 5);
-      console.log(`[ChatService] Found ${memoryContext.length} relevant memories`);
+      // Поиск в памяти с помощью smart memory service
+      const smartMemoryContext = await smartMemoryService.searchSmartMemories('user', message, { limit: 5 });
+      console.log(`[ChatService] Found ${smartMemoryContext.length} relevant memories`);
 
       // Формируем контекст
-      const enhancedContext = this.buildContext(message, context, memoryContext, intent);
+      const enhancedContext = this.buildContext(message, context, smartMemoryContext, intent);
 
       // Отправляем в OpenRouter
       const selectedModel = model || this.defaultModel;
@@ -54,14 +55,18 @@ export class ChatService {
 
       console.log(`[ChatService] Got response from ${selectedModel}`);
 
-      // Сохраняем в память
-      await memoryService.instance.addMemory({
-        id: Date.now().toString(),
+      // Сохраняем в память с помощью smart memory service
+      await smartMemoryService.addSmartMemory({
+        type: 'chat_interaction',
         userId: 'user',
         content: message,
         response: response.content,
-        timestamp: new Date(),
-        model: selectedModel
+        model: selectedModel,
+        timestamp: Date.now(),
+        metadata: {
+          intent: intent,
+          context: context
+        }
       });
 
       return {
