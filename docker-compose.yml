@@ -1,0 +1,122 @@
+version: '3.8'
+
+services:
+  # AI Chat Backend
+  backend:
+    container_name: ai-chat-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - QDRANT_URL=http://qdrant:6333
+      - MEILISEARCH_HOST=meilisearch
+      - MEILISEARCH_PORT=7700
+      - MEILI_MASTER_KEY=fancy_master_key
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    depends_on:
+      - qdrant
+      - meilisearch
+    restart: unless-stopped
+
+  # AI Chat Frontend  
+  frontend:
+    container_name: ai-chat-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=http://localhost:3000
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # Qdrant Vector Database
+  qdrant:
+    container_name: ai-chat-qdrant
+    image: qdrant/qdrant:latest
+    environment:
+      - QDRANT__SERVICE__HTTP_PORT=6333
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    restart: unless-stopped
+
+  # MeiliSearch for semantic search
+  meilisearch:
+    container_name: ai-chat-meilisearch
+    image: getmeili/meilisearch:v1.20.0
+    environment:
+      - MEILI_MASTER_KEY=fancy_master_key
+      - MEILI_NO_ANALYTICS=true
+      - MEILI_ENV=development
+      - MEILI_LOG_LEVEL=info
+      - MEILI_DB_PATH=/data.ms
+      - MEILI_EXPERIMENTAL_ENABLE_METRICS=true
+      - MEILI_EXPERIMENTAL_ENABLE_VECTORS=true
+      - MEILI_EXPERIMENTAL_DUMPLESS_UPGRADE=true
+      - MEILI_IGNORE_DUMP_IF_DB_EXISTS=true
+      - MEILI_IGNORE_MISSING_DUMP=true
+      - MEILI_DUMP_DIR=/dumps
+    ports:
+      - "7700:7700"
+    volumes:
+      - meili-data:/data.ms
+      - ./dumps:/dumps:z
+    restart: unless-stopped
+    command: "meilisearch"
+
+  # HuggingFace Chat UI (from justchat)
+  chat-ui:
+    container_name: ai-chat-ui
+    image: ghcr.io/longevity-genie/chat-ui/chat-ui:latest
+    environment:
+      - ALLOW_INSECURE_COOKIES=true
+      - INCLUDE_DB=false
+      - AGENT_HOST=http://backend
+      - AGENT_PORT=3000
+    ports:
+      - "3002:3000"
+    volumes:
+      - "./env/.env.local:/app/.env.local:z"
+    depends_on:
+      - backend
+      - chat-mongo
+    restart: unless-stopped
+
+  # MongoDB for chat history
+  chat-mongo:
+    container_name: ai-chat-mongodb
+    image: mongo:latest
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=admin
+      - MONGO_INITDB_ROOT_PASSWORD=password
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    restart: unless-stopped
+
+volumes:
+  qdrant-data:
+  meili-data:
+  mongo-data:
+
+networks:
+  default:
+    name: ai-chat-network

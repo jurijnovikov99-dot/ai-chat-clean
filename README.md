@@ -8,6 +8,7 @@
 *   **AI Агент:** Система с планированием, инструментами и памятью.
 *   **Векторный поиск:** Использует Qdrant для семантического поиска по памяти.
 *   **Автоматизация:** Удобное управление через `Makefile`.
+*   **KiloCode Integration:** Multi-agent architecture with specialized agents for different tasks.
 
 ## ⚙️ Установка и запуск
 
@@ -40,3 +41,33 @@
 *   `make install` - Установить все зависимости.
 *   `make test` - Запустить базовые тесты системы.
 *   `make restart` - Перезапустить все сервисы.
+
+## 🤖 KiloCode Integration Features
+
+This project now includes KiloCode-style architecture with:
+
+### API Key Management
+Securely manage API keys for multiple providers:
+- OpenRouter (Primary)
+- Anthropic (Claude)
+- OpenAI (GPT)
+- DeepSeek
+
+### Multi-Agent System
+Specialized agents for different tasks:
+- **Architect Agent** - Creates execution plans
+- **Frontend Agent** - Implements React components
+- **Backend Agent** - Creates API endpoints and services
+- **Orchestrator** - Coordinates all agents
+
+### Memory Bank System
+Context storage and rule management:
+- Project brief and goals
+- Technology stack information
+- Work rules and coding standards
+- Best practices and patterns
+
+### Task Orchestration
+Describe complex tasks in natural language and let AI agents work together to implement them.
+
+For detailed information about the KiloCode integration, see [README_KILO_CODE.md](README_KILO_CODE.md).

@@ -132,6 +132,17 @@ tree.txt
 *.backup
 *.bak
 
+# Qdrant database
+storage/
+qdrant
+*.sst
+MANIFEST-*
+
+# Screenshots and temp files
+screen*.png
+style.png
+*.tmp
+
 # Python (не нужен в этом проекте)
 __pycache__/
 *.py[cod]

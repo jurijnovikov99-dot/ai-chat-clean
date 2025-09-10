@@ -1,4 +1,8 @@
 import axios from 'axios';
+import dotenv from 'dotenv';
+
+// Load environment variables
+dotenv.config();
 
 export interface OpenRouterResponse {
   content: string;
@@ -31,7 +35,26 @@ export class OpenRouterService {
   private defaultModel = 'deepseek/deepseek-chat';
 
   constructor() {
+    // Try to load API key from environment variables first
     this.apiKey = process.env.OPENROUTER_API_KEY || '';
+    
+    // If not found in environment, try to load from .kilocode config
+    if (!this.apiKey) {
+      try {
+        const fs = require('fs');
+        const path = require('path');
+        const configPath = path.join(process.cwd(), '.kilocode', 'rules', 'api-keys.json');
+        if (fs.existsSync(configPath)) {
+          const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+          if (config.openrouter && config.openrouter.key) {
+            this.apiKey = config.openrouter.key;
+          }
+        }
+      } catch (error) {
+        console.warn('[OpenRouterService] Could not load API key from config file:', error);
+      }
+    }
+    
     if (!this.apiKey) {
       console.warn('[OpenRouterService] API key not found, using mock responses');
     }

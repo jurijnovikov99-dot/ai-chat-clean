@@ -11,6 +11,9 @@ import chatRoutes from './routes/chat';
 import workspaceRoutes from './routes/workspace';
 import ttsRoutes from './routes/tts';
 import memoryRoutes from './routes/memory';
+import apiKeysRoutes from './routes/apiKeys';
+import orchestratorRoutes from './routes/orchestrator';
+import searchRoutes from './routes/search';
 import { unifiedMemorySystem } from './services/UnifiedMemorySystem';
 
 const app = express();
@@ -21,6 +24,9 @@ const API_BASE = '/api/v1';
 const routesConfig = [
   { path: `${API_BASE}/tts`, router: ttsRoutes },
   { path: `${API_BASE}/memory`, router: memoryRoutes },
+  { path: `${API_BASE}/api-keys`, router: apiKeysRoutes },
+  { path: `${API_BASE}/orchestrator`, router: orchestratorRoutes },
+  { path: `${API_BASE}/search`, router: searchRoutes },
 ];
 
 routesConfig.forEach(({ path, router }) => {

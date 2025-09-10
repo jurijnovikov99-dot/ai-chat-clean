@@ -3,14 +3,14 @@ import { workspaceManager } from '../../agentTools/workspaceManager';
 import { WebOperations } from '../../agentTools/webOperations';
 
 // Определяем интерфейс для инструмента
-interface ITool {
+export interface Tool {
   name: string;
   description: string;
   execute: (args: any) => Promise<any>;
 }
 
 class ToolRegistry {
-  private tools: Map<string, ITool> = new Map();
+  private tools: Map<string, Tool> = new Map();
 
   constructor() {
     this.registerFileTools();
@@ -64,15 +64,15 @@ class ToolRegistry {
     });
   }
 
-  register(tool: ITool) {
+  register(tool: Tool) {
     this.tools.set(tool.name, tool);
   }
 
-  get(name: string): ITool | undefined {
+  get(name: string): Tool | undefined {
     return this.tools.get(name);
   }
 
-  getAll(): ITool[] {
+  getAll(): Tool[] {
     return Array.from(this.tools.values());
   }
 }
